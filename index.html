@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZaimTrack — Трекер займов и долгов под проценты</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #f1f5f9;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.6);
+        }
+        .gradient-border {
+            position: relative;
+            background: #0f172a;
+            border-radius: 1rem;
+        }
+        /* Modal animation */
+        .modal-enter {
+            animation: modalFadeIn 0.2s ease-out forwards;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.95) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        /* Toast animation */
+        .toast-enter {
+            animation: toastSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes toastSlideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            opacity: 0.6;
+            cursor: pointer;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator:hover {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200 pb-16">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <i class="fa-solid fa-sack-dollar text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white leading-none">ZaimTrack</h1>
+                    <p class="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Учет займов и процентов</p>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Currency Switcher -->
+                <div class="relative">
+                    <select id="currencySelect" aria-label="Выбор валюты" class="appearance-none bg-slate-900 border border-slate-700 hover:border-slate-600 text-slate-100 text-xs sm:text-sm font-medium rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 cursor-pointer transition">
+                        <option value="₸">₸ KZT</option>
+                        <option value="₽">₽ RUB</option>
+                        <option value="$">$ USD</option>
+                        <option value="€">€ EUR</option>
+                        <option value="с">с KGS</option>
+                        <option value="сум">сум UZS</option>
+                    </select>
+                    <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+
+                <!-- Quick Calculator Button -->
+                <button onclick="openCalcModal()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition active:scale-95">
+                    <i class="fa-solid fa-calculator text-emerald-400"></i>
+                    <span class="hidden sm:inline">Калькулятор</span>
+                </button>
+
+                <!-- Export CSV Button -->
+                <button onclick="exportToCSV()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition active:scale-95" title="Экспорт в CSV / Excel">
+                    <i class="fa-solid fa-file-excel text-emerald-400"></i>
+                    <span class="hidden md:inline">Экспорт CSV</span>
+                </button>
+
+                <!-- New Loan Button (Mobile quick scroll / desktop trigger) -->
+                <button onclick="toggleFormVisibility()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-600/20 transition active:scale-95">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Новый займ</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+        <!-- Dashboard Summary Cards -->
+        <section aria-label="Сводка по займам" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Total Active Principal -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 w-24 h-24 bg-blue-500/10 rounded-full blur-2xl group-hover:bg-blue-500/20 transition"></div>
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Выдано в долг (актив)</span>
+                    <div class="w-9 h-9 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center">
+                        <i class="fa-solid fa-hand-holding-dollar"></i>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div id="statActivePrincipal" class="text-2xl sm:text-3xl font-bold text-white tracking-tight">0 ₸</div>
+                    <p id="statActiveSub" class="text-xs text-slate-400 mt-1">Основной долг на руках</p>
+                </div>
+            </div>
+
+            <!-- Expected Return -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl group-hover:bg-emerald-500/20 transition"></div>
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Ожидаемый возврат</span>
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                        <i class="fa-solid fa-arrow-trend-up"></i>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div id="statExpectedReturn" class="text-2xl sm:text-3xl font-bold text-emerald-400 tracking-tight">0 ₸</div>
+                    <p id="statReturnedTotal" class="text-xs text-slate-400 mt-1">Уже возвращено: 0 ₸</p>
+                </div>
+            </div>
+
+            <!-- Net Profit -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 w-24 h-24 bg-teal-500/10 rounded-full blur-2xl group-hover:bg-teal-500/20 transition"></div>
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Чистая прибыль (%)</span>
+                    <div class="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-400 flex items-center justify-center">
+                        <i class="fa-solid fa-percent"></i>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div id="statNetProfit" class="text-2xl sm:text-3xl font-bold text-white tracking-tight">0 ₸</div>
+                    <p id="statProfitBreakdown" class="text-xs text-slate-400 mt-1">Получено: 0 ₸ | Ожидается: 0 ₸</p>
+                </div>
+            </div>
+
+            <!-- Borrowers Count -->
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 w-24 h-24 bg-amber-500/10 rounded-full blur-2xl group-hover:bg-amber-500/20 transition"></div>
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Должники</span>
+                    <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-end justify-between">
+                    <div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="statActiveCount" class="text-2xl sm:text-3xl font-bold text-white">0</span>
+                            <span class="text-xs text-slate-400">активных</span>
+                        </div>
+                        <p id="statReturnedCount" class="text-xs text-slate-400 mt-1">Закрыто займов: 0</p>
+                    </div>
+                    <div id="statOverdueBadge" class="hidden px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-semibold flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                        <span id="statOverdueCount">0</span> просроч.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Add Loan Form (Collapsible) -->
+        <section id="addLoanSection" class="glass-card rounded-2xl p-5 sm:p-6 border border-slate-700/70 transition-all">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                        <i class="fa-solid fa-file-signature text-sm"></i>
+                    </div>
+                    <h2 class="text-base sm:text-lg font-semibold text-white">Добавить нового должника</h2>
+                </div>
+                <button onclick="toggleFormVisibility()" class="text-slate-400 hover:text-white text-sm px-2 py-1 rounded-lg hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="loanForm" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Left Fields -->
+                <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Name -->
+                    <div class="sm:col-span-2">
+                        <label for="debtorName" class="block text-xs font-medium text-slate-300 mb-1.5">Имя / Фамилия или ник <span class="text-red-400">*</span></label>
+                        <div class="relative">
+                            <i class="fa-solid fa-user text-slate-500 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="debtorName" required placeholder="Например: Арман Сериков" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Amount -->
+                    <div>
+                        <label for="loanAmount" class="block text-xs font-medium text-slate-300 mb-1.5">Сумма займа <span class="text-red-400">*</span></label>
+                        <div class="relative">
+                            <input type="number" id="loanAmount" required min="1" step="any" placeholder="100000" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                            <span class="currency-symbol absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-medium">₸</span>
+                        </div>
+                    </div>
+
+                    <!-- Rate & Type -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="interestRate" class="block text-xs font-medium text-slate-300 mb-1.5">Ставка (%) <span class="text-red-400">*</span></label>
+                            <div class="relative">
+                                <input type="number" id="interestRate" required min="0" step="0.1" value="10" placeholder="10" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-3 pr-7 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">%</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="interestType" class="block text-xs font-medium text-slate-300 mb-1.5">Тип процента</label>
+                            <select id="interestType" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-2.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition cursor-pointer">
+                                <option value="fixed">Фикс. за срок</option>
+                                <option value="monthly">В месяц</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Issue Date -->
+                    <div>
+                        <label for="issueDate" class="block text-xs font-medium text-slate-300 mb-1.5">Дата выдачи <span class="text-red-400">*</span></label>
+                        <input type="date" id="issueDate" required class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                    </div>
+
+                    <!-- Due Date -->
+                    <div>
+                        <label for="dueDate" class="block text-xs font-medium text-slate-300 mb-1.5">Срок возврата <span class="text-red-400">*</span></label>
+                        <input type="date" id="dueDate" required class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                    </div>
+
+                    <!-- Note / Phone -->
+                    <div class="sm:col-span-2">
+                        <label for="debtorNote" class="block text-xs font-medium text-slate-300 mb-1.5">Заметка / телефон</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-comment-dots text-slate-500 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="debtorNote" placeholder="+7 777 123 45 67, перевод на Kaspi" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Live Preview Box -->
+                <div class="lg:col-span-4 flex flex-col justify-between bg-slate-900/90 border border-slate-700/80 rounded-2xl p-5">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Предпросмотр расчета</span>
+                            <span id="previewDuration" class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">30 дн.</span>
+                        </div>
+                        <div class="space-y-3 text-sm">
+                            <div class="flex justify-between items-center text-slate-400">
+                                <span>Сумма займа</span>
+                                <span id="previewPrincipal" class="font-medium text-slate-200">0 ₸</span>
+                            </div>
+                            <div class="flex justify-between items-center text-slate-400">
+                                <span id="previewRateLabel">Проценты (10% фикс.)</span>
+                                <span id="previewInterest" class="font-semibold text-emerald-400">+0 ₸</span>
+                            </div>
+                            <div class="pt-3 border-t border-slate-800 flex justify-between items-baseline">
+                                <span class="text-slate-300 font-medium">Итого к возврату</span>
+                                <span id="previewTotal" class="text-2xl font-bold text-white">0 ₸</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm shadow-lg shadow-emerald-600/20 transition active:scale-[0.98] flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-check"></i>
+                        Добавить займ
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Toolbar: Filters, Search & Data Management -->
+        <section class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <!-- Filter Tabs -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-slate-900/90 p-1.5 rounded-xl border border-slate-800 w-full md:w-auto">
+                <button onclick="setFilter('all')" data-filter="all" class="filter-btn flex-1 md:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
+                    Все <span id="countAll" class="ml-1 opacity-70 text-xs">0</span>
+                </button>
+                <button onclick="setFilter('active')" data-filter="active" class="filter-btn flex-1 md:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
+                    Активные <span id="countActive" class="ml-1 opacity-70 text-xs">0</span>
+                </button>
+                <button onclick="setFilter('overdue')" data-filter="overdue" class="filter-btn flex-1 md:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
+                    Просроченные <span id="countOverdue" class="ml-1 opacity-70 text-xs">0</span>
+                </button>
+                <button onclick="setFilter('returned')" data-filter="returned" class="filter-btn flex-1 md:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">
+                    Возвращенные <span id="countReturned" class="ml-1 opacity-70 text-xs">0</span>
+                </button>
+            </div>
+
+            <!-- Search & Utility Buttons -->
+            <div class="flex items-center gap-2.5 w-full md:w-auto">
+                <div class="relative flex-1 md:w-64">
+                    <i class="fa-solid fa-magnifying-glass text-slate-500 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" placeholder="Поиск по имени или заметке..." class="w-full bg-slate-900/90 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+                </div>
+                <button onclick="loadDemoData()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-medium transition whitespace-nowrap" title="Добавить тестовые данные">
+                    <i class="fa-solid fa-flask text-amber-400 sm:mr-1.5"></i>
+                    <span class="hidden sm:inline">Демо</span>
+                </button>
+                <button onclick="openClearModal()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-red-500/15 border border-slate-800 hover:border-red-500/30 text-slate-400 hover:text-red-400 text-xs font-medium transition" title="Очистить все данные">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- Loans List / Cards Container -->
+        <section id="loansList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <!-- Dynamically rendered cards -->
+        </section>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden glass-card rounded-2xl p-12 text-center border-dashed border-2 border-slate-800">
+            <div class="w-16 h-16 rounded-2xl bg-slate-800/80 text-slate-500 flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-folder-open text-2xl"></i>
+            </div>
+            <h3 class="text-base font-semibold text-white mb-1">Список займов пуст</h3>
+            <p class="text-sm text-slate-400 max-w-md mx-auto mb-5">Добавьте нового должника с помощью формы выше или загрузите тестовые данные, чтобы посмотреть, как работает трекер.</p>
+            <div class="flex items-center justify-center gap-3 flex-wrap">
+                <button onclick="toggleFormVisibility(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition">
+                    <i class="fa-solid fa-plus mr-1.5"></i>Добавить займ
+                </button>
+                <button onclick="loadDemoData()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition">
+                    <i class="fa-solid fa-flask mr-1.5 text-amber-400"></i>Загрузить демо-данные
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL: Partial Payment -->
+    <div id="partialModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="modal-enter glass-card rounded-2xl max-w-md w-full p-6 border border-slate-700 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-white">Частичный возврат</h3>
+                <button onclick="closeModal('partialModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-sm text-slate-400 mb-4">Должник: <span id="partialDebtorName" class="text-white font-medium"></span><br>Остаток долга: <span id="partialRemaining" class="text-emerald-400 font-semibold"></span></p>
+            <form id="partialForm" class="space-y-4">
+                <input type="hidden" id="partialLoanId">
+                <div>
+                    <label for="partialAmount" class="block text-xs font-medium text-slate-300 mb-1.5">Сумма внесения</label>
+                    <div class="relative">
+                        <input type="number" id="partialAmount" required min="1" step="any" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 text-white focus:outline-none focus:border-emerald-500">
+                        <span class="currency-symbol absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₸</span>
+                    </div>
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('partialModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Отмена</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">Внести</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Extend Due Date -->
+    <div id="extendModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="modal-enter glass-card rounded-2xl max-w-md w-full p-6 border border-slate-700 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-white">Продлить срок возврата</h3>
+                <button onclick="closeModal('extendModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-sm text-slate-400 mb-4">Должник: <span id="extendDebtorName" class="text-white font-medium"></span></p>
+            <form id="extendForm" class="space-y-4">
+                <input type="hidden" id="extendLoanId">
+                <div>
+                    <label for="extendDate" class="block text-xs font-medium text-slate-300 mb-1.5">Новая дата возврата</label>
+                    <input type="date" id="extendDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="quickExtendDays(7)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">+7 дней</button>
+                    <button type="button" onclick="quickExtendDays(14)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">+14 дней</button>
+                    <button type="button" onclick="quickExtendDays(30)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">+1 месяц</button>
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="button" onclick="closeModal('extendModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Отмена</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-semibold transition">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Quick Interest Calculator -->
+    <div id="calcModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="modal-enter glass-card rounded-2xl max-w-md w-full p-6 border border-slate-700 shadow-2xl">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                        <i class="fa-solid fa-calculator text-sm"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-white">Калькулятор процентов</h3>
+                </div>
+                <button onclick="closeModal('calcModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">Сумма займа</label>
+                    <div class="relative">
+                        <input type="number" id="calcAmount" value="100000" min="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 text-white focus:outline-none focus:border-emerald-500">
+                        <span class="currency-symbol absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₸</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Ставка (%)</label>
+                        <input type="number" id="calcRate" value="15" min="0" step="0.1" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Срок (месяцев)</label>
+                        <input type="number" id="calcMonths" value="3" min="0.5" step="0.5" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-300 mb-1.5">Тип начисления</label>
+                    <select id="calcType" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500">
+                        <option value="monthly">Процент за каждый месяц</option>
+                        <option value="fixed">Фиксированный за весь срок</option>
+                    </select>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-2.5 mt-2">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-slate-400">Чистая прибыль (%)</span>
+                        <span id="calcProfit" class="font-semibold text-emerald-400">0 ₸</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-slate-400">В месяц (в среднем)</span>
+                        <span id="calcPerMonth" class="font-medium text-slate-200">0 ₸</span>
+                    </div>
+                    <div class="pt-2 border-t border-slate-800 flex justify-between items-baseline">
+                        <span class="text-slate-300 font-medium text-sm">Итого к возврату</span>
+                        <span id="calcTotal" class="text-xl font-bold text-white">0 ₸</span>
+                    </div>
+                </div>
+                <button onclick="applyCalcToForm()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+                    Подставить в форму добавления
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Confirm Delete / Clear -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+        <div class="modal-enter glass-card rounded-2xl max-w-sm w-full p-6 border border-slate-700 shadow-2xl text-center">
+            <div class="w-12 h-12 rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+            </div>
+            <h3 id="confirmTitle" class="text-lg font-semibold text-white mb-2">Подтверждение</h3>
+            <p id="confirmMessage" class="text-sm text-slate-400 mb-6">Вы уверены, что хотите выполнить это действие?</p>
+            <div class="flex gap-2.5">
+                <button onclick="closeModal('confirmModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Отмена</button>
+                <button id="confirmActionBtn" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition">Удалить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // ============================================================
+        // State & LocalStorage Management
+        // ============================================================
+        const STORAGE_KEY = 'zaimtrack_loans_v1';
+        const CURRENCY_KEY = 'zaimtrack_currency_v1';
+
+        let loans = [];
+        let currentCurrency = localStorage.getItem(CURRENCY_KEY) || '₸';
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let confirmCallback = null;
+
+        // Helper: today's date in YYYY-MM-DD
+        function getTodayStr() {
+            const d = new Date();
+            d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+            return d.toISOString().split('T')[0];
+        }
+
+        // Helper: add days to YYYY-MM-DD
+        function addDaysStr(dateStr, days) {
+            const d = new Date(dateStr + 'T00:00:00');
+            d.setDate(d.getDate() + days);
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Helper: days difference between two YYYY-MM-DD strings
+        function diffDays(startStr, endStr) {
+            const s = new Date(startStr + 'T00:00:00');
+            const e = new Date(endStr + 'T00:00:00');
+            return Math.round((e - s) / (1000 * 60 * 60 * 24));
+        }
+
+        // Helper: format currency
+        function formatMoney(num) {
+            const rounded = Math.round((Number(num) || 0) * 100) / 100;
+            const parts = rounded.toLocaleString('ru-RU', { maximumFractionDigits: 0 });
+            return `${parts} ${currentCurrency}`;
+        }
+
+        // Helper: calculate interest & total for a loan
+        function calculateLoanTotals(amount, rate, type, issueDate, dueDate) {
+            const principal = Math.max(0, Number(amount) || 0);
+            const r = Math.max(0, Number(rate) || 0);
+            const days = Math.max(0, diffDays(issueDate, dueDate));
+            let interest = 0;
+
+            if (type === 'fixed') {
+                interest = principal * (r / 100);
+            } else {
+                // Monthly rate calculated proportionally to days (30 days = 1 month)
+                const months = days / 30;
+                interest = principal * (r / 100) * months;
+            }
+            return {
+                principal,
+                interest: Math.round(interest),
+                total: Math.round(principal + interest),
+                days
+            };
+        }
+
+        // Helper: save to LocalStorage
+        function saveLoans() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(loans));
+        }
+
+        // Helper: load from LocalStorage
+        function loadLoans() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                loans = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                console.error('Ошибка чтения LocalStorage:', e);
+                loans = [];
+            }
+        }
+
+        // Helper: format date to DD.MM.YYYY
+        function formatDateRU(dateStr) {
+            if (!dateStr) return '—';
+            const [y, m, d] = dateStr.split('-');
+            return `${d}.${m}.${y}`;
+        }
+
+        // Helper: toast message
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = type === 'success'
+                ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200'
+                : type === 'warning'
+                ? 'bg-amber-950/95 border-amber-500/40 text-amber-200'
+                : 'bg-red-950/95 border-red-500/40 text-red-200';
+            const icon = type === 'success' ? 'fa-circle-check text-emerald-400' : type === 'warning' ? 'fa-triangle-exclamation text-amber-400' : 'fa-circle-xmark text-red-400';
+
+            toast.className = `toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-sm font-medium ${colors}`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        }
+
+        // Helper: escape HTML
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+            })[m]);
+        }
+
+        // ============================================================
+        // Rendering
+        // ============================================================
+        function updateCurrencySymbols() {
+            document.querySelectorAll('.currency-symbol').forEach(el => {
+                el.textContent = currentCurrency;
+            });
+        }
+
+        function getLoanStatus(loan) {
+            if (loan.returned) return 'returned';
+            const today = getTodayStr();
+            const remainingDays = diffDays(today, loan.dueDate);
+            if (remainingDays < 0) return 'overdue';
+            return 'active';
+        }
+
+        function renderDashboard() {
+            let activePrincipal = 0;
+            let expectedReturn = 0;
+            let returnedTotal = 0;
+            let expectedProfit = 0;
+            let realizedProfit = 0;
+
+            let activeCount = 0;
+            let overdueCount = 0;
+            let returnedCount = 0;
+
+            loans.forEach(loan => {
+                const calc = calculateLoanTotals(loan.amount, loan.rate, loan.type, loan.issueDate, loan.dueDate);
+                const paid = Number(loan.paidAmount) || 0;
+                const remaining = Math.max(0, calc.total - paid);
+                const status = getLoanStatus(loan);
+
+                if (status === 'returned') {
+                    returnedCount++;
+                    returnedTotal += calc.total;
+                    realizedProfit += calc.interest;
+                } else {
+                    activeCount++;
+                    if (status === 'overdue') overdueCount++;
+                    // Approximate remaining principal proportionally if partially paid
+                    const paidRatio = calc.total > 0 ? paid / calc.total : 0;
+                    activePrincipal += Math.max(0, calc.principal * (1 - paidRatio));
+                    expectedReturn += remaining;
+                    expectedProfit += Math.max(0, calc.interest * (1 - paidRatio));
+                    returnedTotal += paid;
+                    realizedProfit += Math.round(calc.interest * paidRatio);
+                }
+            });
+
+            const totalProfit = expectedProfit + realizedProfit;
+
+            document.getElementById('statActivePrincipal').textContent = formatMoney(activePrincipal);
+            document.getElementById('statExpectedReturn').textContent = formatMoney(expectedReturn);
+            document.getElementById('statReturnedTotal').textContent = `Уже возвращено: ${formatMoney(returnedTotal)}`;
+            document.getElementById('statNetProfit').textContent = formatMoney(totalProfit);
+            document.getElementById('statProfitBreakdown').textContent = `Получено: ${formatMoney(realizedProfit)} | Ожидается: ${formatMoney(expectedProfit)}`;
+
+            document.getElementById('statActiveCount').textContent = activeCount;
+            document.getElementById('statReturnedCount').textContent = `Закрыто займов: ${returnedCount}`;
+
+            const overdueBadge = document.getElementById('statOverdueBadge');
+            document.getElementById('statOverdueCount').textContent = overdueCount;
+            if (overdueCount > 0) {
+                overdueBadge.classList.remove('hidden');
+            } else {
+                overdueBadge.classList.add('hidden');
+            }
+
+            // Filter tab counts
+            document.getElementById('countAll').textContent = loans.length;
+            document.getElementById('countActive').textContent = activeCount;
+            document.getElementById('countOverdue').textContent = overdueCount;
+            document.getElementById('countReturned').textContent = returnedCount;
+        }
+
+        function renderFilterButtons() {
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                const isSelected = btn.dataset.filter === currentFilter;
+                if (isSelected) {
+                    btn.className = 'filter-btn flex-1 md:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 text-white shadow-sm transition';
+                } else {
+                    btn.className = 'filter-btn flex-1 md:flex-none px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition';
+                }
+            });
+        }
+
+        function renderLoansList() {
+            const container = document.getElementById('loansList');
+            const emptyState = document.getElementById('emptyState');
+            const today = getTodayStr();
+
+            const filtered = loans
+                .filter(loan => {
+                    const status = getLoanStatus(loan);
+                    if (currentFilter === 'active' && status === 'returned') return false;
+                    if (currentFilter === 'overdue' && status !== 'overdue') return false;
+                    if (currentFilter === 'returned' && status !== 'returned') return false;
+
+                    if (searchQuery.trim() !== '') {
+                        const q = searchQuery.toLowerCase();
+                        const matchName = loan.name.toLowerCase().includes(q);
+                        const matchNote = (loan.note || '').toLowerCase().includes(q);
+                        if (!matchName && !matchNote) return false;
+                    }
+                    return true;
+                })
+                .sort((a, b) => {
+                    // Overdue first, then active by due date, then returned
+                    const order = { overdue: 0, active: 1, returned: 2 };
+                    const sa = order[getLoanStatus(a)];
+                    const sb = order[getLoanStatus(b)];
+                    if (sa !== sb) return sa - sb;
+                    return a.dueDate.localeCompare(b.dueDate);
+                });
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            container.innerHTML = filtered.map(loan => {
+                const status = getLoanStatus(loan);
+                const calc = calculateLoanTotals(loan.amount, loan.rate, loan.type, loan.issueDate, loan.dueDate);
+                const paid = Number(loan.paidAmount) || 0;
+                const remaining = Math.max(0, calc.total - paid);
+                const progressPct = calc.total > 0 ? Math.min(100, Math.round((paid / calc.total) * 100)) : 0;
+                const daysLeft = diffDays(today, loan.dueDate);
+
+                // Status styling
+                let borderAccent = 'border-slate-800 hover:border-slate-700';
+                let statusBadge = '';
+
+                if (status === 'returned') {
+                    borderAccent = 'border-emerald-500/25 bg-emerald-950/10';
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-semibold"><i class="fa-solid fa-check-double"></i> Возвращен</span>`;
+                } else if (status === 'overdue') {
+                    borderAccent = 'border-red-500/40 shadow-lg shadow-red-950/20';
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 text-xs font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span> Просрочен ${Math.abs(daysLeft)} дн.</span>`;
+                } else if (daysLeft <= 3) {
+                    borderAccent = 'border-amber-500/40';
+                    const textDay = daysLeft === 0 ? 'Сегодня' : `Осталось ${daysLeft} дн.`;
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-semibold"><i class="fa-regular fa-clock"></i> ${textDay}</span>`;
+                } else {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-medium"><i class="fa-regular fa-calendar"></i> Осталось ${daysLeft} дн.</span>`;
+                }
+
+                const rateTypeLabel = loan.type === 'fixed' ? 'фикс.' : 'в мес.';
+
+                return `
+                <article class="glass-card rounded-2xl p-5 flex flex-col justify-between border ${borderAccent} transition-all">
+                    <div>
+                        <!-- Header -->
+                        <div class="flex items-start justify-between gap-3 mb-3">
+                            <div class="min-w-0">
+                                <h3 class="text-base font-bold text-white truncate">${escapeHtml(loan.name)}</h3>
+                                ${loan.note ? `<p class="text-xs text-slate-400 truncate mt-0.5"><i class="fa-regular fa-note-sticky mr-1 opacity-60"></i>${escapeHtml(loan.note)}</p>` : `<p class="text-xs text-slate-500 mt-0.5">Без заметки</p>`}
+                            </div>
+                            <div class="shrink-0">${statusBadge}</div>
+                        </div>
+
+                        <!-- Numbers Grid -->
+                        <div class="grid grid-cols-2 gap-2.5 bg-slate-900/75 rounded-xl p-3 border border-slate-800/80 mb-3">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block">Сумма долга</span>
+                                <span class="text-sm font-semibold text-slate-200">${formatMoney(calc.principal)}</span>
+                            </div>
+                            <div>
+                                <span class="text-[11px] text-slate-400 block">Проценты (${loan.rate}% ${rateTypeLabel})</span>
+                                <span class="text-sm font-semibold text-emerald-400">+${formatMoney(calc.interest)}</span>
+                            </div>
+                            <div class="col-span-2 pt-2 border-t border-slate-800 flex items-baseline justify-between">
+                                <span class="text-xs text-slate-400">${paid > 0 && status !== 'returned' ? 'Остаток к возврату' : 'Итого к возврату'}</span>
+                                <span class="text-lg font-bold text-white">${formatMoney(status === 'returned' ? calc.total : remaining)}</span>
+                            </div>
+                        </div>
+
+                        <!-- Progress Bar for partial payment -->
+                        ${paid > 0 && status !== 'returned' ? `
+                        <div class="mb-3">
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                                <span>Внесено: ${formatMoney(paid)}</span>
+                                <span>${progressPct}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-emerald-500 rounded-full transition-all" style="width: ${progressPct}%"></div>
+                            </div>
+                        </div>
+                        ` : ''}
+
+                        <!-- Dates -->
+                        <div class="flex items-center justify-between text-[11px] text-slate-400 mb-4 px-0.5">
+                            <span>Выдан: <span class="text-slate-300 font-medium">${formatDateRU(loan.issueDate)}</span></span>
+                            <span>Срок: <span class="text-slate-200 font-medium">${formatDateRU(loan.dueDate)}</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-800/80">
+                        ${status !== 'returned' ? `
+                            <button onclick="markReturned('${loan.id}')" class="flex-1 min-w-[115px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 text-xs font-semibold transition">
+                                <i class="fa-solid fa-check"></i> Возврат
+                            </button>
+                            <button onclick="openPartialModal('${loan.id}')" class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition" title="Частичный возврат">
+                                <i class="fa-solid fa-coins text-amber-400"></i> Часть
+                            </button>
+                            <button onclick="openExtendModal('${loan.id}')" class="inline-flex items-center justify-center px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition" title="Продлить срок">
+                                <i class="fa-regular fa-calendar-plus"></i>
+                            </button>
+                        ` : `
+                            <button onclick="reopenLoan('${loan.id}')" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">
+                                <i class="fa-solid fa-rotate-left"></i> Вернуть в активные
+                            </button>
+                        `}
+                        <button onclick="confirmDeleteLoan('${loan.id}')" class="inline-flex items-center justify-center px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 text-xs transition" title="Удалить">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </div>
+                </article>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            updateCurrencySymbols();
+            renderDashboard();
+            renderFilterButtons();
+            renderLoansList();
+            updateFormPreview();
+        }
+
+        // ============================================================
+        // Add Loan Form & Live Preview
+        // ============================================================
+        function updateFormPreview() {
+            const amount = document.getElementById('loanAmount').value;
+            const rate = document.getElementById('interestRate').value;
+            const type = document.getElementById('interestType').value;
+            const issueDate = document.getElementById('issueDate').value;
+            const dueDate = document.getElementById('dueDate').value;
+
+            const calc = calculateLoanTotals(amount, rate, type, issueDate, dueDate);
+            const typeLabel = type === 'fixed' ? 'фикс.' : 'в мес.';
+
+            document.getElementById('previewDuration').textContent = `${calc.days} дн.`;
+            document.getElementById('previewPrincipal').textContent = formatMoney(calc.principal);
+            document.getElementById('previewRateLabel').textContent = `Проценты (${rate || 0}% ${typeLabel})`;
+            document.getElementById('previewInterest').textContent = `+${formatMoney(calc.interest)}`;
+            document.getElementById('previewTotal').textContent = formatMoney(calc.total);
+        }
+
+        function toggleFormVisibility(forceOpen = false) {
+            const sec = document.getElementById('addLoanSection');
+            if (forceOpen) {
+                sec.classList.remove('hidden');
+                sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                document.getElementById('debtorName').focus();
+                return;
+            }
+            if (sec.classList.contains('hidden')) {
+                sec.classList.remove('hidden');
+                sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                sec.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('loanForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('debtorName').value.trim();
+            const amount = parseFloat(document.getElementById('loanAmount').value);
+            const rate = parseFloat(document.getElementById('interestRate').value);
+            const type = document.getElementById('interestType').value;
+            const issueDate = document.getElementById('issueDate').value;
+            const dueDate = document.getElementById('dueDate').value;
+            const note = document.getElementById('debtorNote').value.trim();
+
+            if (!name || isNaN(amount) || amount <= 0) {
+                showToast('Пожалуйста, заполните имя и корректную сумму.', 'error');
+                return;
+            }
+
+            if (diffDays(issueDate, dueDate) < 0) {
+                showToast('Дата возврата не может быть раньше даты выдачи.', 'warning');
+                return;
+            }
+
+            const newLoan = {
+                id: 'loan_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                name,
+                amount,
+                rate,
+                type,
+                issueDate,
+                dueDate,
+                note,
+                paidAmount: 0,
+                returned: false,
+                createdAt: new Date().toISOString()
+            };
+
+            loans.unshift(newLoan);
+            saveLoans();
+            renderAll();
+
+            // Reset inputs
+            document.getElementById('debtorName').value = '';
+            document.getElementById('loanAmount').value = '';
+            document.getElementById('debtorNote').value = '';
+            updateFormPreview();
+            showToast(`Займ для «${name}» добавлен!`);
+        });
+
+        ['loanAmount', 'interestRate', 'interestType', 'issueDate', 'dueDate'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateFormPreview);
+            document.getElementById(id).addEventListener('change', updateFormPreview);
+        });
+
+        // ============================================================
+        // Actions on Loans
+        // ============================================================
+        function setFilter(filter) {
+            currentFilter = filter;
+            renderFilterButtons();
+            renderLoansList();
+        }
+
+        function markReturned(id) {
+            const loan = loans.find(l => l.id === id);
+            if (!loan) return;
+            const calc = calculateLoanTotals(loan.amount, loan.rate, loan.type, loan.issueDate, loan.dueDate);
+            loan.returned = true;
+            loan.paidAmount = calc.total;
+            loan.returnedAt = getTodayStr();
+            saveLoans();
+            renderAll();
+            showToast(`Долг «${loan.name}» отмечен как возвращенный!`);
+        }
+
+        function reopenLoan(id) {
+            const loan = loans.find(l => l.id === id);
+            if (!loan) return;
+            loan.returned = false;
+            loan.paidAmount = 0;
+            saveLoans();
+            renderAll();
+            showToast(`Займ «${loan.name}» снова активен.`, 'warning');
+        }
+
+        function openPartialModal(id) {
+            const loan = loans.find(l => l.id === id);
+            if (!loan) return;
+            const calc = calculateLoanTotals(loan.amount, loan.rate, loan.type, loan.issueDate, loan.dueDate);
+            const remaining = Math.max(0, calc.total - (Number(loan.paidAmount) || 0));
+
+            document.getElementById('partialLoanId').value = id;
+            document.getElementById('partialDebtorName').textContent = loan.name;
+            document.getElementById('partialRemaining').textContent = formatMoney(remaining);
+            document.getElementById('partialAmount').value = '';
+            document.getElementById('partialAmount').max = remaining;
+            openModal('partialModal');
+        }
+
+        document.getElementById('partialForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('partialLoanId').value;
+            const amount = parseFloat(document.getElementById('partialAmount').value);
+            const loan = loans.find(l => l.id === id);
+            if (!loan || isNaN(amount) || amount <= 0) return;
+
+            const calc = calculateLoanTotals(loan.amount, loan.rate, loan.type, loan.issueDate, loan.dueDate);
+            loan.paidAmount = (Number(loan.paidAmount) || 0) + amount;
+            if (loan.paidAmount >= calc.total) {
+                loan.paidAmount = calc.total;
+                loan.returned = true;
+                loan.returnedAt = getTodayStr();
+                showToast(`Долг «${loan.name}» полностью погашен!`);
+            } else {
+                showToast(`Внесено ${formatMoney(amount)} для «${loan.name}».`);
+            }
+            saveLoans();
+            renderAll();
+            closeModal('partialModal');
+        });
+
+        function openExtendModal(id) {
+            const loan = loans.find(l => l.id === id);
+            if (!loan) return;
+            document.getElementById('extendLoanId').value = id;
+            document.getElementById('extendDebtorName').textContent = loan.name;
+            document.getElementById('extendDate').value = loan.dueDate;
+            openModal('extendModal');
+        }
+
+        function quickExtendDays(days) {
+            const current = document.getElementById('extendDate').value || getTodayStr();
+            document.getElementById('extendDate').value = addDaysStr(current, days);
+        }
+
+        document.getElementById('extendForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('extendLoanId').value;
+            const newDate = document.getElementById('extendDate').value;
+            const loan = loans.find(l => l.id === id);
+            if (!loan || !newDate) return;
+
+            loan.dueDate = newDate;
+            saveLoans();
+            renderAll();
+            closeModal('extendModal');
+            showToast(`Срок для «${loan.name}» продлен до ${formatDateRU(newDate)}.`);
+        });
+
+        function confirmDeleteLoan(id) {
+            const loan = loans.find(l => l.id === id);
+            if (!loan) return;
+            document.getElementById('confirmTitle').textContent = 'Удалить запись?';
+            document.getElementById('confirmMessage').textContent = `Вы уверены, что хотите удалить займ для «${loan.name}»? Это действие нельзя отменить.`;
+            document.getElementById('confirmActionBtn').textContent = 'Удалить';
+            confirmCallback = () => {
+                loans = loans.filter(l => l.id !== id);
+                saveLoans();
+                renderAll();
+                showToast('Запись удалена.', 'warning');
+            };
+            openModal('confirmModal');
+        }
+
+        function openClearModal() {
+            if (loans.length === 0) {
+                showToast('Список уже пуст.', 'warning');
+                return;
+            }
+            document.getElementById('confirmTitle').textContent = 'Очистить все данные?';
+            document.getElementById('confirmMessage').textContent = `Будут удалены все ${loans.length} записей из браузера. Рекомендуем сначала сделать экспорт в CSV.`;
+            document.getElementById('confirmActionBtn').textContent = 'Очистить всё';
+            confirmCallback = () => {
+                loans = [];
+                saveLoans();
+                renderAll();
+                showToast('Все данные очищены.', 'warning');
+            };
+            openModal('confirmModal');
+        }
+
+        document.getElementById('confirmActionBtn').addEventListener('click', () => {
+            if (typeof confirmCallback === 'function') confirmCallback();
+            closeModal('confirmModal');
+        });
+
+        // ============================================================
+        // Modals Helper
+        // ============================================================
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // Close modal on backdrop click
+        document.querySelectorAll('#partialModal, #extendModal, #calcModal, #confirmModal').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.classList.add('hidden');
+            });
+        });
+
+        // ============================================================
+        // Quick Calculator
+        // ============================================================
+        function openCalcModal() {
+            updateCalculator();
+            openModal('calcModal');
+        }
+
+        function updateCalculator() {
+            const amount = Math.max(0, Number(document.getElementById('calcAmount').value) || 0);
+            const rate = Math.max(0, Number(document.getElementById('calcRate').value) || 0);
+            const months = Math.max(0.1, Number(document.getElementById('calcMonths').value) || 1);
+            const type = document.getElementById('calcType').value;
+
+            const profit = type === 'monthly' ? amount * (rate / 100) * months : amount * (rate / 100);
+            const total = amount + profit;
+            const perMonth = total / months;
+
+            document.getElementById('calcProfit').textContent = `+${formatMoney(profit)}`;
+            document.getElementById('calcPerMonth').textContent = formatMoney(perMonth);
+            document.getElementById('calcTotal').textContent = formatMoney(total);
+        }
+
+        function applyCalcToForm() {
+            const amount = document.getElementById('calcAmount').value;
+            const rate = document.getElementById('calcRate').value;
+            const months = Math.max(0.5, Number(document.getElementById('calcMonths').value) || 1);
+            const type = document.getElementById('calcType').value;
+            const issueDate = document.getElementById('issueDate').value || getTodayStr();
+            const dueDate = addDaysStr(issueDate, Math.round(months * 30));
+
+            document.getElementById('loanAmount').value = amount;
+            document.getElementById('interestRate').value = rate;
+            document.getElementById('interestType').value = type;
+            document.getElementById('dueDate').value = dueDate;
+
+            closeModal('calcModal');
+            toggleFormVisibility(true);
+            updateFormPreview();
+            showToast('Параметры из калькулятора подставлены в форму.');
+        }
+
+        ['calcAmount', 'calcRate', 'calcMonths', 'calcType'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateCalculator);
+            document.getElementById(id).addEventListener('change', updateCalculator);
+        });
+
+        // ============================================================
+        // CSV Export
+        // ============================================================
+        function exportToCSV() {
+            if (loans.length === 0) {
+                showToast('Нет данных для экспорта.', 'warning');
+                return;
+            }
+            const headers = ['Имя', 'Заметка', 'Статус', 'Сумма долга', 'Ставка (%)', 'Тип %', 'Проценты', 'Итого к возврату', 'Внесено', 'Дата выдачи', 'Срок возврата', 'Валюта'];
+            const rows = loans.map(loan => {
+                const calc = calculateLoanTotals(loan.amount, loan.rate, loan.type, loan.issueDate, loan.dueDate);
+                const statusMap = { active: 'Активный', overdue: 'Просроченный', returned: 'Возвращен' };
+                return [
+                    loan.name,
+                    loan.note || '',
+                    statusMap[getLoanStatus(loan)],
+                    calc.principal,
+                    loan.rate,
+                    loan.type === 'fixed' ? 'Фикс.' : 'В месяц',
+                    calc.interest,
+                    calc.total,
+                    loan.paidAmount || 0,
+                    loan.issueDate,
+                    loan.dueDate,
+                    currentCurrency
+                ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';');
+            });
+
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `zaimtrack_${getTodayStr()}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Файл CSV успешно скачан!');
+        }
+
+        // ============================================================
+        // Demo Data
+        // ============================================================
+        function loadDemoData() {
+            const today = getTodayStr();
+            const demo = [
+                {
+                    id: 'demo_1_' + Date.now(),
+                    name: 'Арман Сериков',
+                    amount: 250000,
+                    rate: 12,
+                    type: 'fixed',
+                    issueDate: addDaysStr(today, -15),
+                    dueDate: addDaysStr(today, 15),
+                    note: '+7 701 555 12 34, Kaspi',
+                    paidAmount: 0,
+                    returned: false
+                },
+                {
+                    id: 'demo_2_' + Date.now(),
+                    name: 'Данара Ахметова',
+                    amount: 150000,
+                    rate: 10,
+                    type: 'monthly',
+                    issueDate: addDaysStr(today, -45),
+                    dueDate: addDaysStr(today, -5),
+                    note: 'На ремонт авто',
+                    paidAmount: 50000,
+                    returned: false
+                },
+                {
+                    id: 'demo_3_' + Date.now(),
+                    name: 'Тимур Оспанов',
+                    amount: 80000,
+                    rate: 15,
+                    type: 'fixed',
+                    issueDate: addDaysStr(today, -10),
+                    dueDate: addDaysStr(today, 2),
+                    note: '+7 777 890 11 22',
+                    paidAmount: 0,
+                    returned: false
+                },
+                {
+                    id: 'demo_4_' + Date.now(),
+                    name: 'Мадина Нургалиева',
+                    amount: 300000,
+                    rate: 8,
+                    type: 'monthly',
+                    issueDate: addDaysStr(today, -60),
+                    dueDate: addDaysStr(today, -30),
+                    note: 'Закрыто вовремя',
+                    paidAmount: 324000,
+                    returned: true
+                }
+            ];
+            loans = [...demo, ...loans];
+            saveLoans();
+            renderAll();
+            showToast('Загружены тестовые данные (4 займа).');
+        }
+
+        // ============================================================
+        // Event Listeners & Initialization
+        // ============================================================
+        document.getElementById('currencySelect').addEventListener('change', (e) => {
+            currentCurrency = e.target.value;
+            localStorage.setItem(CURRENCY_KEY, currentCurrency);
+            renderAll();
+            updateCalculator();
+        });
+
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderLoansList();
+        });
+
+        // Init dates on load
+        function init() {
+            document.getElementById('currencySelect').value = currentCurrency;
+            const today = getTodayStr();
+            document.getElementById('issueDate').value = today;
+            document.getElementById('dueDate').value = addDaysStr(today, 30);
+            loadLoans();
+            renderAll();
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
